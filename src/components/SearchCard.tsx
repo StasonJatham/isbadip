@@ -209,6 +209,8 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
                       ${
                         result.bad
                           ? 'bg-danger-coral/10 text-danger-coral border border-danger-coral/20'
+                          : result.neutral
+                          ? 'bg-text-muted/10 text-text-secondary border border-border-subtle'
                           : 'bg-success-green/10 text-success-green border border-success-green/20'
                       }
                     `}
