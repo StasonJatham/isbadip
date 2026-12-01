@@ -87,7 +87,7 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
             opacity: 0,
           }}
         >
-          Check any IP
+          Check any IP or Domain
         </h1>
 
         {/* Subtitle */}
@@ -125,8 +125,8 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
               type="text"
               value={query}
               onChange={handleInputChange}
-              placeholder="Enter an IPv4 address..."
-              aria-label="Enter an IPv4 address to check"
+              placeholder="Enter an IP address or domain..."
+              aria-label="Enter an IP address or domain to check"
               disabled={isLoading}
               className="
                 flex-1 min-w-0 bg-transparent py-4 pl-5 pr-28 sm:pr-32
