@@ -81,8 +81,9 @@ function ipResult(query: string, a: Attacker | null): ReputationResult {
     details: { type: 'ip', confidence: 'none', match_type: null, sources: 'none' } };
   const geo = [a.geo?.city, a.geo?.region, a.geo?.country].filter(Boolean).join(', ') || null;
   return { query, bad: true, score: Math.min(99, 50 + Math.round(Math.log2((a.events ?? 1) + 1) * 6)),
-    categories: a.honeypots ?? [], checked_at: new Date().toISOString(),
-    details: { type: 'ip', confidence: 'high', match_type: 'honeypot blocklist', geo,
+    categories: ['regular block'], checked_at: new Date().toISOString(),
+    details: { type: 'ip', confidence: 'high', match_type: 'regular block', geo,
+      honeypots: (a.honeypots ?? []).join(', ') || null,
       asn: a.asn?.number ? `AS${a.asn.number}${a.asn.org ? ' ' + a.asn.org : ''}` : null,
       events: a.events ?? 0, ports: (a.ports ?? []).join(', ') || null,
       first_seen: a.first_seen ?? null, last_seen: a.last_seen ?? null,
