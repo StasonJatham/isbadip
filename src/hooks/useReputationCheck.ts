@@ -1,75 +1,82 @@
-import { useState, useCallback } from 'react';
-import type { ReputationResult, ApiStatus, ApiError, HostApiResponse, HostApiThreat } from '@/types/api';
+import { useCallback, useState } from 'react';
+import type { ReputationResult, ApiStatus, ApiError } from '@/types/api';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '' : 'https://api.isbadip.com');
+const DATA_URL = '/data/attackers.json';
 
-function confidenceScore(confidence: HostApiResponse['confidence'], malicious: boolean) {
-  if (!malicious) return 0;
-  if (confidence === 'high') return 95;
-  if (confidence === 'medium') return 75;
-  if (confidence === 'low') return 55;
-  return 65;
+interface Attacker {
+  ip: string;
+  first_seen?: string | null;
+  last_seen?: string | null;
+  events: number;
+  honeypots?: string[];
+  ports?: number[];
+  event_ids?: string[];
+  signatures?: string[];
+  user_agents?: string[];
+  geo?: { country_code?: string | null; country?: string | null; region?: string | null; city?: string | null; latitude?: number | null; longitude?: number | null };
+  asn?: { number?: number | null; org?: string | null };
 }
 
-function unique(values: string[]) {
-  return Array.from(new Set(values.filter(Boolean)));
-}
+let cache: Promise<{ records: Attacker[]; byIp: Map<string, Attacker> }> | null = null;
 
-function threatCategories(data: HostApiResponse) {
-  const threats: HostApiThreat[] = [
-    ...(data.threat ? [data.threat] : []),
-    ...(data.ip_threats ?? []),
-    ...(data.domain_threats ?? []),
-  ];
-
-  return unique(threats.flatMap((threat) => threat.categories ?? []));
-}
-
-function threatSources(data: HostApiResponse) {
-  const threats: HostApiThreat[] = [
-    ...(data.threat ? [data.threat] : []),
-    ...(data.ip_threats ?? []),
-    ...(data.domain_threats ?? []),
-  ];
-
-  return unique(threats.flatMap((threat) => threat.sources ?? []));
-}
-
-function topRank(top1m: HostApiResponse['top1m']) {
-  if (typeof top1m === 'number') return top1m;
-  return top1m?.rank ?? null;
-}
-
-function formatLocation(data: HostApiResponse) {
-  const parts = [data.geo?.city, data.geo?.region, data.geo?.country].filter(Boolean);
-  return parts.length > 0 ? parts.join(', ') : null;
-}
-
-function mapApiResponse(data: HostApiResponse): ReputationResult {
-  if (!data.valid) {
-    throw new Error(data.error ?? 'Input does not look like a valid IPv4 address or domain name.');
+function loadData() {
+  if (!cache) {
+    cache = fetch(DATA_URL, { headers: { Accept: 'application/json' } })
+      .then((r) => {
+        if (!r.ok) throw new Error(`Data request failed (${r.status})`);
+        return r.json();
+      })
+      .then((d: { attackers?: Attacker[] }) => ({
+        records: d.attackers ?? [],
+        byIp: new Map((d.attackers ?? []).map((a) => [a.ip, a])),
+      }))
+      .catch((e) => {
+        cache = null;
+        throw e;
+      });
   }
+  return cache;
+}
 
-  const sources = threatSources(data);
-  const rank = topRank(data.top1m);
-  const resolvedIPs = data.resolvedIPs ?? [];
-  const hostnames = data.hostnames ?? [];
+const isIPv4 = (v: string) => /^(?:\d{1,3}\.){3}\d{1,3}$/.test(v) && v.split('.').every((x) => Number(x) <= 255);
+const ipNum = (ip: string) => ip.split('.').reduce((n, x) => (n * 256) + Number(x), 0);
 
+function binarySearch(records: Attacker[], target: string) {
+  const t = ipNum(target);
+  let lo = 0, hi = records.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const v = ipNum(records[mid].ip);
+    if (v === t) return records[mid];
+    if (v < t) lo = mid + 1; else hi = mid - 1;
+  }
+  return null;
+}
+
+function toResult(query: string, a: Attacker | null): ReputationResult {
+  if (!a) {
+    return {
+      query, bad: false, score: 0, categories: [], checked_at: new Date().toISOString(),
+      details: { type: 'ip', confidence: 'none', match_type: null, sources: 'none' },
+    };
+  }
+  const geo = [a.geo?.city, a.geo?.region, a.geo?.country].filter(Boolean).join(', ') || null;
   return {
-    query: data.query,
-    bad: data.malicious,
-    score: confidenceScore(data.confidence, data.malicious),
-    categories: threatCategories(data),
+    query, bad: true,
+    score: Math.min(99, 50 + Math.round(Math.log2((a.events ?? 1) + 1) * 6)),
+    categories: a.honeypots ?? [],
     checked_at: new Date().toISOString(),
     details: {
-      type: data.type,
-      confidence: data.confidence ?? 'none',
-      match_type: data.threat?.matchType ?? null,
-      sources: sources.length > 0 ? sources.join(', ') : 'none',
-      geo: formatLocation(data),
-      top_1m_rank: rank ?? null,
-      resolved_ips: resolvedIPs.length > 0 ? resolvedIPs.join(', ') : null,
-      hostnames: hostnames.length > 0 ? hostnames.join(', ') : null,
+      type: 'ip',
+      confidence: 'high',
+      match_type: 'honeypot blocklist',
+      geo,
+      asn: a.asn?.number ? `AS${a.asn.number}${a.asn.org ? ' ' + a.asn.org : ''}` : null,
+      events: a.events ?? 0,
+      ports: (a.ports ?? []).join(', ') || null,
+      first_seen: a.first_seen ?? null,
+      last_seen: a.last_seen ?? null,
+      signatures: (a.signatures ?? []).slice(0, 3).join('; ') || null,
     },
   };
 }
@@ -80,52 +87,23 @@ export function useReputationCheck() {
   const [error, setError] = useState<ApiError | null>(null);
 
   const check = useCallback(async (query: string) => {
-    setStatus('loading');
-    setError(null);
-    setResult(null);
-
-    const MAX_WARMUP_RETRIES = 4;
-    const RETRY_DELAY_MS = 10_000;
-
-    for (let attempt = 0; attempt <= MAX_WARMUP_RETRIES; attempt++) {
-      try {
-        const response = await fetch(
-          `${API_BASE_URL}/api/v1/host/${encodeURIComponent(query)}`,
-          {
-            method: 'GET',
-            headers: {
-              'Accept': 'application/json',
-            },
-          }
-        );
-
-        // Service is warming up — wait and retry automatically
-        if (response.status === 503 && attempt < MAX_WARMUP_RETRIES) {
-          setStatus('warming_up');
-          await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-          setStatus('loading');
-          continue;
-        }
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const data: HostApiResponse = await response.json();
-        setResult(mapApiResponse(data));
-        setStatus('success');
-        return;
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
-        setError({ message: errorMessage });
-        setStatus('error');
-        return;
-      }
+    setStatus('loading'); setError(null); setResult(null);
+    const target = query.trim();
+    if (!isIPv4(target)) {
+      setError({ message: 'Enter a valid IPv4 address. Domain lookup is not part of this dataset.' });
+      setStatus('error');
+      return;
     }
-
-    // Exhausted retries — still warming up
-    setError({ message: 'Service is still warming up after several retries. Please try again in a moment.' });
-    setStatus('error');
+    try {
+      const { records, byIp } = await loadData();
+      const direct = byIp.get(target) ?? null;
+      const found = direct ?? binarySearch([...records].sort((a, b) => ipNum(a.ip) - ipNum(b.ip)), target);
+      setResult(toResult(target, found));
+      setStatus('success');
+    } catch (e) {
+      setError({ message: e instanceof Error ? e.message : 'Could not load the public dataset.' });
+      setStatus('error');
+    }
   }, []);
 
   return { check, status, result, error };

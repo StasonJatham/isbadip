@@ -87,7 +87,7 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
             opacity: 0,
           }}
         >
-          Check any IP or Domain
+          Check any IP
         </h1>
 
         {/* Subtitle */}
@@ -95,7 +95,7 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
           className="text-center text-text-secondary text-base sm:text-lg mb-8 animate-fade-up"
           style={{ animationDelay: '250ms', opacity: 0 }}
         >
-          Instant reputation lookup. Free, fast, no account required.
+          Instant lookup against honeypot-observed IP data. Free, fast, no account required.
         </p>
 
         {/* Search Form */}
@@ -125,8 +125,8 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
               type="text"
               value={query}
               onChange={handleInputChange}
-              placeholder="Enter IP address or domain..."
-              aria-label="Enter IP address or domain to check"
+              placeholder="Enter an IPv4 address..."
+              aria-label="Enter an IPv4 address to check"
               disabled={isLoading}
               className="
                 flex-1 min-w-0 bg-transparent py-4 pl-5 pr-28 sm:pr-32
@@ -306,7 +306,7 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
 
       {/* Trust indicator below card */}
       <p className="text-center text-text-muted text-xs sm:text-sm mt-5 animate-fade-up" style={{ animationDelay: '350ms', opacity: 0 }}>
-        No data stored. No sign-up. Just results.
+        Runs in your browser. No tracking. No sign-up.
       </p>
     </div>
   );
