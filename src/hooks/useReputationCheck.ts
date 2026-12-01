@@ -77,7 +77,7 @@ function binaryDomain(rows: DomainRecord[], target: string) {
 }
 
 function ipResult(query: string, a: Attacker | null): ReputationResult {
-  if (!a) return { query, bad: false, score: 0, categories: [], checked_at: new Date().toISOString(),
+  if (!a) return { query, bad: false, neutral: true, score: 0, categories: [], checked_at: new Date().toISOString(),
     details: { type: 'ip', confidence: 'none', match_type: null, sources: 'none' } };
   const geo = [a.geo?.city, a.geo?.region, a.geo?.country].filter(Boolean).join(', ') || null;
   return { query, bad: true, score: Math.min(99, 50 + Math.round(Math.log2((a.events ?? 1) + 1) * 6)),
@@ -90,7 +90,7 @@ function ipResult(query: string, a: Attacker | null): ReputationResult {
 }
 
 function domainResult(query: string, d: DomainRecord | null): ReputationResult {
-  if (!d) return { query, bad: false, score: 0, categories: [], checked_at: new Date().toISOString(),
+  if (!d) return { query, bad: false, neutral: true, score: 0, categories: [], checked_at: new Date().toISOString(),
     details: { type: 'domain', confidence: 'none', match_type: null, sources: 'none' } };
   const sources = d.sources ?? [];
   return { query, bad: true, score: d.category === 'bad' ? 90 : 55, categories: [d.category],

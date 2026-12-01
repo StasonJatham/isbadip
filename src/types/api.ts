@@ -1,6 +1,7 @@
 export interface ReputationResult {
   query: string;
   bad: boolean;
+  neutral?: boolean;
   score: number;
   categories?: string[];
   checked_at?: string;

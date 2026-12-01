@@ -218,6 +218,11 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
                         <AlertIcon size={16} />
                         <span>Flagged</span>
                       </>
+                    ) : result.neutral ? (
+                      <>
+                        <ShieldIcon size={16} />
+                        <span>Neutral</span>
+                      </>
                     ) : (
                       <>
                         <CheckIcon size={16} />
@@ -227,6 +232,12 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
                   </div>
                 </div>
 
+                {result.neutral ? (
+                  <p className="mt-5 text-sm text-text-secondary">
+                    No data for this address in our dataset. Absence from the feed does not mean the address is safe.
+                  </p>
+                ) : (
+                <>
                 {/* Score Bar */}
                 <div className="mt-5">
                   <div className="flex justify-between items-center mb-2">
@@ -297,6 +308,8 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
                       ))}
                     </dl>
                   </div>
+                )}
+                </>
                 )}
               </div>
             )}
