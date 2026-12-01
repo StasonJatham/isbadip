@@ -302,6 +302,18 @@ const SearchCard: React.FC<SearchCardProps> = ({ onHostChange, initialHost = '' 
             )}
           </div>
         )}
+
+        <div className="mt-6 pt-4 border-t border-border-subtle text-center text-[11px] text-text-muted">
+          Source:{' '}
+          <a
+            href="https://github.com/StasonJatham/blocklist-hub"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-border-subtle underline-offset-2 hover:text-text-primary"
+          >
+            Blocklist-Hub
+          </a>
+        </div>
       </div>
 
       {/* Trust indicator below card */}
