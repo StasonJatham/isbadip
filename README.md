@@ -2,7 +2,7 @@
 
 Static IP reputation lookup for honeypot-observed addresses.
 
-- Data: [StasonJatham/home-threat-intel](https://github.com/StasonJatham/home-threat-intel)
+- Data: [StasonJatham/blocklist-hub](https://github.com/StasonJatham/blocklist-hub)
 - UI: React + Vite, no backend, no API, no tracking.
 - Lookup runs entirely in the browser against the public JSON dataset, served through a Cloudflare Pages Function that caches the GitHub raw file at the edge.
 

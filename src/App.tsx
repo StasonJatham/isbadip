@@ -46,8 +46,8 @@ const App: React.FC = () => {
           </h2>
           <p className="text-sm sm:text-[15px] leading-6 text-text-secondary">
             Lookups run entirely in your browser against the public dataset in{' '}
-            <a className="underline decoration-border-subtle underline-offset-2 hover:text-text-primary" href="https://github.com/StasonJatham/home-threat-intel" target="_blank" rel="noopener noreferrer">
-              StasonJatham/home-threat-intel
+            <a className="underline decoration-border-subtle underline-offset-2 hover:text-text-primary" href="https://github.com/StasonJatham/blocklist-hub" target="_blank" rel="noopener noreferrer">
+              StasonJatham/blocklist-hub
             </a>
             . There is no API and no tracking. Download the raw JSON, CSV, or blocklist directly from that repository.
           </p>
