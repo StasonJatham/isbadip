@@ -24,7 +24,7 @@ interface DomainRecord {
 }
 
 let ipCache: Promise<{ records: Attacker[]; byIp: Map<string, Attacker> }> | null = null;
-const shardCache = new Map<string, Promise<DomainRecord[]>>();
+const shardCache = new Map<string, Promise<DomainRecord[] | null>>();
 
 const isIPv4 = (v: string) => /^(?:\d{1,3}\.){3}\d{1,3}$/.test(v) && v.split('.').every((x) => Number(x) <= 255);
 const isDomain = (v: string) => /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(v) && !isIPv4(v);
@@ -40,14 +40,14 @@ function loadIps() {
   return ipCache;
 }
 
-async function loadShard(category: 'bad' | 'annoying', shard: string): Promise<DomainRecord[]> {
+async function loadShard(category: 'bad' | 'annoying', shard: string): Promise<DomainRecord[] | null> {
   const key = `${category}:${shard}`;
   let pending = shardCache.get(key);
   if (!pending) {
     pending = fetch(`/data/${category}/domains/${shard}.json`, { headers: { Accept: 'application/json' } })
-      .then((r) => (r.ok ? r.json() : { domains: [] }))
-      .then((d: { domains?: DomainRecord[] }) => d.domains ?? [])
-      .catch(() => []);
+      .then((r) => (r.ok ? r.json() : r.status === 404 ? null : { domains: [] }))
+      .then((d: { domains?: DomainRecord[] } | null) => (d ? d.domains ?? [] : null))
+      .catch(() => null);
     shardCache.set(key, pending);
   }
   return pending;
@@ -119,9 +119,17 @@ export function useReputationCheck() {
       }
       if (isDomain(target)) {
         const shard = /^[a-z0-9]$/.test(target[0]) ? target[0] : '_';
+        let available = false;
         for (const category of ['bad', 'annoying'] as const) {
-          const hit = binaryDomain(await loadShard(category, shard), target);
+          const rows = await loadShard(category, shard);
+          if (rows !== null) available = true;
+          const hit = rows ? binaryDomain(rows, target) : null;
           if (hit) { setResult(domainResult(target, hit)); setStatus('success'); return; }
+        }
+        if (!available) {
+          setError({ message: 'The domain blocklist feed has not been published yet.' });
+          setStatus('error');
+          return;
         }
         setResult(domainResult(target, null));
         setStatus('success');
