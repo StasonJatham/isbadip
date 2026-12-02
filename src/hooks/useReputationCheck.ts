@@ -15,6 +15,21 @@ interface Attacker {
   asn?: { number?: number | null; org?: string | null };
 }
 
+interface OffensiveRecord {
+  families?: string[];
+  ports?: number[];
+  country?: string | null;
+  asn?: string | null;
+  org?: string | null;
+  first_seen?: string | null;
+  last_seen?: string | null;
+}
+
+interface OffensiveLookup {
+  ips: Record<string, OffensiveRecord>;
+  domains: Record<string, OffensiveRecord>;
+}
+
 interface DomainRecord {
   domain: string;
   category: 'bad' | 'annoying';
@@ -25,6 +40,7 @@ interface DomainRecord {
 
 let ipCache: Promise<{ records: Attacker[]; byIp: Map<string, Attacker> }> | null = null;
 const shardCache = new Map<string, Promise<DomainRecord[] | null>>();
+let offensiveCache: Promise<OffensiveLookup | null> | null = null;
 
 const isIPv4 = (v: string) => /^(?:\d{1,3}\.){3}\d{1,3}$/.test(v) && v.split('.').every((x) => Number(x) <= 255);
 const isDomain = (v: string) => /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(v) && !isIPv4(v);
@@ -51,6 +67,34 @@ async function loadShard(category: 'bad' | 'annoying', shard: string): Promise<D
     shardCache.set(key, pending);
   }
   return pending;
+}
+
+function loadOffensive(): Promise<OffensiveLookup | null> {
+  if (!offensiveCache) {
+    offensiveCache = fetch('/data/offensive-ai/lookup.json', { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+  }
+  return offensiveCache;
+}
+
+function offensiveResult(query: string, rec: OffensiveRecord, kind: 'ip' | 'domain'): ReputationResult {
+  return {
+    query, bad: true, score: 75, categories: ['offensive AI agent'],
+    checked_at: new Date().toISOString(),
+    details: {
+      type: kind,
+      confidence: 'medium',
+      match_type: 'offensive.agency',
+      families: (rec.families ?? []).join(', ') || null,
+      ports: (rec.ports ?? []).join(', ') || null,
+      org: rec.org ?? null,
+      asn: rec.asn ?? null,
+      country: rec.country ?? null,
+      first_seen: rec.first_seen ?? null,
+      last_seen: rec.last_seen ?? null,
+    },
+  };
 }
 
 function binaryIp(records: Attacker[], target: string) {
@@ -114,6 +158,11 @@ export function useReputationCheck() {
       if (isIPv4(target)) {
         const { records, byIp } = await loadIps();
         const found = byIp.get(target) ?? binaryIp([...records].sort((a, b) => ipNum(a.ip) - ipNum(b.ip)), target);
+        if (!found) {
+          const off = await loadOffensive();
+          const rec = off?.ips[target];
+          if (rec) { setResult(offensiveResult(target, rec, 'ip')); setStatus('success'); return; }
+        }
         setResult(ipResult(target, found));
         setStatus('success');
         return;
@@ -127,6 +176,9 @@ export function useReputationCheck() {
           const hit = rows ? binaryDomain(rows, target) : null;
           if (hit) { setResult(domainResult(target, hit)); setStatus('success'); return; }
         }
+        const off = await loadOffensive();
+        const offRec = off?.domains[target];
+        if (offRec) { setResult(offensiveResult(target, offRec, 'domain')); setStatus('success'); return; }
         if (!available) {
           setError({ message: 'The domain blocklist feed has not been published yet.' });
           setStatus('error');
