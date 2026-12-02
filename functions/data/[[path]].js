@@ -1,6 +1,6 @@
 export async function onRequest({ params }) {
   const path = Array.isArray(params.path) ? params.path.join('/') : params.path;
-  if (!/^(attackers\.json|bad\/domains\/[a-z0-9_]\.json|annoying\/domains\/[a-z0-9_]\.json)$/.test(path || '')) {
+  if (!/^(attackers\.json|offensive-ai\/lookup\.json|bad\/domains\/[a-z0-9_]\.json|annoying\/domains\/[a-z0-9_]\.json)$/.test(path || '')) {
     return new Response('not found', { status: 404 });
   }
   const upstream = `https://raw.githubusercontent.com/StasonJatham/blocklist-hub/main/${path}`;
